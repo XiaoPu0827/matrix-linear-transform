@@ -1,0 +1,748 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>二阶矩阵线性变换可视化 · 高等代数</title>
+<style>
+  :root {
+    --bg: #f4f6fb;
+    --card: #ffffff;
+    --ink: #1e293b;
+    --muted: #64748b;
+    --accent: #4f46e5;
+    --ok: #15803d;
+    --bad: #dc2626;
+    --border: #e2e8f0;
+    --mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--ink);
+    font-family: "Segoe UI", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+    line-height: 1.55;
+  }
+  .page { max-width: 1180px; margin: 0 auto; padding: 22px 16px 40px; }
+
+  header { text-align: center; margin-bottom: 18px; }
+  header h1 { margin: 0 0 6px; font-size: 26px; letter-spacing: 0.5px; }
+  header .sub { margin: 0; color: var(--muted); font-size: 14px; }
+
+  .layout { display: grid; grid-template-columns: 430px 1fr; gap: 16px; align-items: start; }
+  @media (max-width: 900px) { .layout { grid-template-columns: 1fr; } }
+
+  .card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 16px 18px;
+    margin-bottom: 16px;
+    box-shadow: 0 1px 3px rgba(15, 23, 42, 0.06);
+  }
+  .card h2 { margin: 0 0 12px; font-size: 16px; color: var(--accent); }
+  .card h3 {
+    margin: 16px 0 6px; font-size: 14px;
+    border-left: 3px solid var(--accent); padding-left: 8px;
+  }
+  .card p { margin: 6px 0; }
+  .muted { color: var(--muted); font-size: 13px; }
+  .ok { color: var(--ok); font-weight: 600; }
+  .bad { color: var(--bad); font-weight: 600; }
+
+  /* 矩阵输入 */
+  .matrix-input { display: flex; align-items: center; gap: 8px; font-size: 20px; }
+  .matrix-input .m2 { display: inline-grid; grid-template-columns: 64px 64px; gap: 6px; }
+  .matrix-input input {
+    width: 64px; padding: 8px 4px; text-align: center;
+    font-family: var(--mono); font-size: 17px;
+    border: 1.5px solid var(--border); border-radius: 6px; background: #fbfcfe;
+  }
+  .matrix-input input:focus { outline: none; border-color: var(--accent); }
+  .matrix-input input.err { border-color: var(--bad); background: #fef2f2; }
+
+  .hint { font-size: 12.5px; color: var(--muted); margin-top: 10px; }
+  .convention { background: #eef2ff; border: 1px solid #c7d2fe; border-radius: 8px; padding: 8px 10px; font-size: 12.5px; margin-top: 8px; }
+
+  #inputError { display: none; color: var(--bad); font-size: 13px; margin-top: 6px; }
+
+  .presets { margin-top: 12px; display: flex; flex-wrap: wrap; gap: 6px; }
+  .presets button {
+    border: 1px solid var(--border); background: #fff; color: var(--ink);
+    border-radius: 999px; padding: 4px 11px; font-size: 12.5px; cursor: pointer;
+    font-family: var(--mono);
+  }
+  .presets button:hover { border-color: var(--accent); color: var(--accent); }
+
+  .controls { margin-top: 12px; display: flex; gap: 8px; flex-wrap: wrap; }
+  .btn {
+    border: none; border-radius: 8px; cursor: pointer;
+    padding: 8px 14px; font-size: 14px; font-weight: 600;
+  }
+  .btn.primary { background: var(--accent); color: #fff; }
+  .btn.primary:hover { background: #4338ca; }
+  .btn.ghost { background: #eef2ff; color: var(--accent); }
+  .btn.ghost:hover { background: #e0e7ff; }
+
+  .tick { display: inline-block; margin: 8px 12px 0 0; font-size: 13px; cursor: pointer; }
+  .tick input { vertical-align: -2px; margin-right: 4px; }
+
+  .zoom { margin-top: 10px; }
+  .zoom label { font-size: 12.5px; color: var(--muted); display: inline-block; min-width: 64px; }
+  .zoom input[type=range] { width: calc(100% - 80px); vertical-align: middle; }
+  .zoom .fit { margin-top: 4px; font-size: 12.5px; }
+
+  /* 画布 */
+  .canvas-card { }
+  .canvas-head { display: flex; align-items: center; justify-content: space-between; }
+  .canvas-wrap { position: relative; }
+  canvas {
+    display: block; width: 100%; aspect-ratio: 1 / 1;
+    background: #fbfcfe; border: 1px solid var(--border); border-radius: 8px;
+  }
+  .legend { display: flex; flex-wrap: wrap; gap: 14px; margin-top: 10px; font-size: 12.5px; color: var(--muted); }
+  .legend .sw { display: inline-block; width: 12px; height: 12px; border-radius: 2px; margin-right: 4px; vertical-align: -1px; }
+
+  /* 结果里的矩阵 */
+  .matrix {
+    display: inline-grid; grid-template-columns: repeat(2, auto);
+    gap: 2px 14px; padding: 5px 12px;
+    border-left: 2.5px solid #334155; border-right: 2.5px solid #334155;
+    font-family: var(--mono); font-size: 15px; vertical-align: middle; line-height: 1.6;
+  }
+  .eigen-item { background: #f8fafc; border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; margin: 8px 0; }
+
+  .formula ul { margin: 8px 0 0; padding-left: 20px; }
+  .formula li { margin: 5px 0; font-size: 13.5px; }
+  .formula code { font-family: var(--mono); background: #f1f5f9; padding: 1px 5px; border-radius: 4px; font-size: 12.5px; }
+
+  footer { text-align: center; color: var(--muted); font-size: 12.5px; margin-top: 10px; }
+</style>
+</head>
+<body>
+<div class="page">
+  <header>
+    <h1>二阶矩阵线性变换可视化</h1>
+    <p class="sub">行列式 · 逆矩阵 · 特征值 · 特征向量 · 网格 / 基向量 / 平行四边形面积动画（高等代数课程大作业）</p>
+  </header>
+
+  <div class="layout">
+    <!-- ============ 左侧：输入 + 结果 ============ -->
+    <section>
+      <div class="card">
+        <h2>① 输入矩阵 A</h2>
+        <div class="matrix-input">
+          <span style="font-size:26px;">A = [</span>
+          <div class="m2">
+            <input id="a" type="number" step="any" value="2" title="a">
+            <input id="b" type="number" step="any" value="1" title="b">
+            <input id="c" type="number" step="any" value="1" title="c">
+            <input id="d" type="number" step="any" value="2" title="d">
+          </div>
+          <span style="font-size:26px;">]</span>
+        </div>
+        <div class="convention">
+          <b>变换约定（列向量）：</b> A 的<b>第 1 列</b> (a, c) 是基向量 <code>e₁=(1,0)</code> 的像，
+          <b>第 2 列</b> (b, d) 是 <code>e₂=(0,1)</code> 的像。<br>
+          <code>T(x, y) = (a·x + b·y, c·x + d·y)</code>，即 <code>[x'; y'] = A · [x; y]</code>。
+          等价行向量写法：<code>[x, y] · Aᵀ</code> 得到同一结果。
+        </div>
+        <div id="inputError">⚠ 输入无效（存在非数字项），已保留上一次有效矩阵。</div>
+
+        <div class="presets" id="presets"></div>
+
+        <div class="controls">
+          <button class="btn primary" id="playBtn">▶ 播放变换动画</button>
+          <button class="btn ghost" id="resetBtn">↺ 重置为恒等映射</button>
+        </div>
+        <label class="tick"><input type="checkbox" id="showGrid" checked> 显示原始网格</label>
+        <label class="tick"><input type="checkbox" id="showEigen" checked> 显示特征向量</label>
+
+        <div class="zoom">
+          <div><label>动画进度</label><input type="range" id="tSlider" min="0" max="1" step="0.001" value="1"></div>
+          <div><label>视图缩放</label><input type="range" id="zoomSlider" min="0.2" max="4" step="0.01" value="1">
+            <button class="btn ghost" id="fitBtn" style="padding:3px 10px;font-size:12px;">适应窗口</button></div>
+        </div>
+      </div>
+
+      <div class="card" id="resultsCard">
+        <h2>② 计算结果（可手算验算）</h2>
+        <div id="results"></div>
+      </div>
+    </section>
+
+    <!-- ============ 右侧：画布 ============ -->
+    <section>
+      <div class="card">
+        <h2>③ 动态线性变换（严格线性公式，无近似）</h2>
+        <div class="canvas-wrap"><canvas id="canvas"></canvas></div>
+        <div class="legend">
+          <span><i class="sw" style="background:#dc2626"></i>T(e₁) 第1列</span>
+          <span><i class="sw" style="background:#16a34a"></i>T(e₂) 第2列</span>
+          <span><i class="sw" style="background:#3b82f6"></i>变换后网格</span>
+          <span><i class="sw" style="background:#f59e0b"></i>单位正方形 → 平行四边形</span>
+          <span><i class="sw" style="background:#7c3aed"></i>特征向量（不变方向）</span>
+        </div>
+        <p class="muted" style="margin-top:8px;">
+          每一帧都严格套用 <code>T(x)=M(t)·x</code>（M(t)=(1−t)·I + t·A），网格/基向量/平行四边形的像均为精确线性像，
+          无任何非线性插值或“视觉假动画”。
+        </p>
+      </div>
+
+      <div class="card formula">
+        <h2>④ 公式依据（手动验算用）</h2>
+        <ul>
+          <li><b>变换</b>：<code>T(x,y) = (a·x + b·y, c·x + d·y)</code>，A 的列 = 基向量的像。</li>
+          <li><b>行列式</b>：<code>det(A) = a·d − b·c</code>，等于变换后基向量张成的<b>有向</b>平行四边形面积，<code>|det|</code> 为面积。</li>
+          <li><b>逆矩阵</b>：<code>det≠0</code> 时 <code>A⁻¹ = (1/det)·[ d −b ; −c a ]</code>。</li>
+          <li><b>特征值</b>：由 <code>det(A−λI)=0</code> 得 <code>λ² − (a+d)λ + (ad−bc) = 0</code>，
+              <code>λ = [(a+d) ± √((a−d)² + 4bc)] / 2</code>。</li>
+          <li><b>特征向量</b>：解 <code>(A−λI)·v = 0</code>，单位化 <code>v/|v|</code>，满足 <code>A·v = λ·v</code>。</li>
+          <li><b>面积关系</b>：单位正方形面积 1 → 变换后面积 <code>|det(A)|</code>；<code>det&lt;0</code> 表示方向翻转。</li>
+        </ul>
+      </div>
+    </section>
+  </div>
+
+  <footer>纯前端 HTML + CSS + JS · 双击打开即用 · 数学严格遵循线性变换定义</footer>
+</div>
+
+<script>
+'use strict';
+
+/* =========================================================================
+ * 数学核心（列向量约定）
+ *   A = [[a, b],
+ *        [c, d]]
+ *   T(x, y) = (a·x + b·y, c·x + d·y)    即  [x';y'] = A·[x;y]
+ *   A 的列向量就是基向量的像：e1=(1,0) -> (a,c)，e2=(0,1) -> (b,d)
+ *
+ * 此约定下，det = 平行四边形有向面积、特征向量满足 A·v = λ·v、
+ * 特征向量方向 = 变换的不变方向，三者完全一致。
+ * ========================================================================= */
+
+const IDENTITY = { a: 1, b: 0, c: 0, d: 1 };
+const EPS = 1e-9;
+
+function applyMat(M, x, y) {
+  return [M.a * x + M.b * y, M.c * x + M.d * y];
+}
+function det(M) {
+  return M.a * M.d - M.b * M.c;
+}
+function trace(M) {
+  return M.a + M.d;
+}
+function matMul(M, N) {
+  return {
+    a: M.a * N.a + M.b * N.c,
+    b: M.a * N.b + M.b * N.d,
+    c: M.c * N.a + M.d * N.c,
+    d: M.c * N.b + M.d * N.d
+  };
+}
+function inverse(M) {
+  const d = det(M);
+  if (Math.abs(d) < EPS) return null;
+  return { a: M.d / d, b: -M.b / d, c: -M.c / d, d: M.a / d };
+}
+function rank(M) {
+  if (Math.abs(det(M)) > EPS) return 2;
+  const nz = Math.abs(M.a) > EPS || Math.abs(M.b) > EPS || Math.abs(M.c) > EPS || Math.abs(M.d) > EPS;
+  return nz ? 1 : 0;
+}
+
+/* 求 (A - λI) 的零空间中的一个非零向量，并单位化（首非零分量取正） */
+function eigenvector(M, lambda) {
+  const p = M.a - lambda, q = M.b, r = M.c, s = M.d - lambda;
+  let x, y;
+  if (Math.abs(p) > EPS || Math.abs(q) > EPS) { x = -q; y = p; }
+  else if (Math.abs(r) > EPS || Math.abs(s) > EPS) { x = s; y = -r; }
+  else { x = 1; y = 0; }                      // B = 0，整个平面都是特征空间
+  if (x < 0 || (x === 0 && y < 0)) { x = -x; y = -y; }   // 规范化符号
+  const n = Math.hypot(x, y);
+  if (n < EPS) return [1, 0];
+  return [x / n, y / n];
+}
+
+/* 特征值与特征向量：判别式 Δ = (a-d)^2 + 4bc */
+function computeEigen(M) {
+  const tr = trace(M);
+  const dt = det(M);
+  const disc = tr * tr - 4 * dt;
+  if (disc > EPS) {                                   // 两个不同实特征值
+    const s = Math.sqrt(disc);
+    const l1 = (tr + s) / 2, l2 = (tr - s) / 2;
+    return {
+      kind: 'distinct',
+      pairs: [
+        { lambda: l1, v: eigenvector(M, l1) },
+        { lambda: l2, v: eigenvector(M, l2) }
+      ]
+    };
+  } else if (disc < -EPS) {                           // 共轭复特征值（无实特征向量）
+    const re = tr / 2, im = Math.sqrt(-disc) / 2;
+    return {
+      kind: 'complex',
+      pairs: [
+        { lambda: { re: re, im: im }, v: null },
+        { lambda: { re: re, im: -im }, v: null }
+      ]
+    };
+  } else {                                            // 二重根
+    const l = tr / 2;
+    const scalar = Math.abs(M.b) < EPS && Math.abs(M.c) < EPS; // A = λI
+    if (scalar) {
+      return { kind: 'scalar', lambda: l, pairs: [{ lambda: l, v: [1, 0] }, { lambda: l, v: [0, 1] }] };
+    } else {
+      return { kind: 'defective', lambda: l, pairs: [{ lambda: l, v: eigenvector(M, l) }] };
+    }
+  }
+}
+
+/* ---------------- 格式化 ---------------- */
+function fmt(x, digits) {
+  if (digits === undefined) digits = 6;
+  if (x === null || x === undefined || !isFinite(x)) return '—';
+  const p = Math.pow(10, digits);
+  let r = Math.round(x * p) / p;
+  if (Object.is(r, -0)) r = 0;
+  return String(parseFloat(r.toFixed(digits)));
+}
+function fmtComplex(z) {
+  const re = fmt(z.re), im = fmt(Math.abs(z.im));
+  const sign = z.im < 0 ? '−' : '+';
+  return re + ' ' + sign + ' ' + im + '·i';
+}
+function matrixHTML(m, digits) {
+  return '<span class="matrix"><span>' + fmt(m.a, digits) + '</span><span>' + fmt(m.b, digits) +
+         '</span><span>' + fmt(m.c, digits) + '</span><span>' + fmt(m.d, digits) + '</span></span>';
+}
+function verifyAv(M, l, v) {
+  return {
+    Av: [M.a * v[0] + M.b * v[1], M.c * v[0] + M.d * v[1]],
+    lv: [l * v[0], l * v[1]]
+  };
+}
+
+/* =========================================================================
+ * 状态
+ * ========================================================================= */
+let A = { a: 2, b: 1, c: 1, d: 2 };
+let results = computeAll(A);
+let animT = 1;            // 动画进度 0..1（1 表示已到目标矩阵）
+let zoom = 1;
+let scaleBase = 60;       // 自适应基准（CSS px / 单位）
+let showGrid = true;
+let showEigen = true;
+let rafId = null;
+
+const GRID = 6;           // 绘制的网格半径（单位）
+const G0 = 3;             // 自适应缩放时保证可见的最小网格半径
+
+function computeAll(M) {
+  return {
+    det: det(M),
+    trace: trace(M),
+    inv: inverse(M),
+    rank: rank(M),
+    eigen: computeEigen(M)
+  };
+}
+
+/* =========================================================================
+ * DOM
+ * ========================================================================= */
+const $ = function (id) { return document.getElementById(id); };
+const canvas = $('canvas');
+const ctx = canvas.getContext('2d');
+let CW = 0, CH = 0, cx = 0, cy = 0, viewScale = 60, dpr = 1;
+
+const inputEls = ['a', 'b', 'c', 'd'].map(function (id) { return $(id); });
+
+/* ---------------- 预设 ---------------- */
+const PRESETS = [
+  ['恒等映射', 1, 0, 0, 1],
+  ['缩放', 2, 0, 0, 3],
+  ['旋转 90°', 0, -1, 1, 0],
+  ['剪切', 1, 1, 0, 1],
+  ['反射(x轴)', 1, 0, 0, -1],
+  ['投影到x轴(不可逆)', 1, 0, 0, 0],
+  ['零矩阵(不可逆)', 0, 0, 0, 0],
+  ['对称矩阵', 2, 1, 1, 2],
+  ['非对称矩阵', 2, 1, 0, 3]
+];
+(function renderPresets() {
+  const box = $('presets');
+  PRESETS.forEach(function (p) {
+    const b = document.createElement('button');
+    b.textContent = p[0];
+    b.addEventListener('click', function () {
+      setMatrix({ a: p[1], b: p[2], c: p[3], d: p[4] });
+    });
+    box.appendChild(b);
+  });
+})();
+
+function setMatrix(M) {
+  A = M;
+  inputEls[0].value = M.a;
+  inputEls[1].value = M.b;
+  inputEls[2].value = M.c;
+  inputEls[3].value = M.d;
+  afterMatrixChange();
+}
+
+function afterMatrixChange() {
+  results = computeAll(A);
+  renderResults();
+  animT = 1;
+  $('tSlider').value = 1;
+  recomputeScale();
+  draw();
+}
+
+function readInputs() {
+  const nums = inputEls.map(function (el) {
+    const v = el.value.trim();
+    return v === '' ? NaN : Number(v);
+  });
+  if (nums.some(function (n) { return !isFinite(n); })) {
+    $('inputError').style.display = 'block';
+    return null;
+  }
+  $('inputError').style.display = 'none';
+  return { a: nums[0], b: nums[1], c: nums[2], d: nums[3] };
+}
+
+/* ---------------- 事件 ---------------- */
+inputEls.forEach(function (el) {
+  el.addEventListener('input', function () {
+    const M = readInputs();
+    if (M) { A = M; afterMatrixChange(); }
+  });
+});
+
+$('playBtn').addEventListener('click', playAnimation);
+$('resetBtn').addEventListener('click', function () { setMatrix({ a: 1, b: 0, c: 0, d: 1 }); });
+$('fitBtn').addEventListener('click', function () { zoom = 1; $('zoomSlider').value = 1; recomputeScale(); draw(); });
+$('showGrid').addEventListener('change', function () { showGrid = this.checked; draw(); });
+$('showEigen').addEventListener('change', function () { showEigen = this.checked; draw(); });
+$('tSlider').addEventListener('input', function () {
+  cancelAnimationFrame(rafId);
+  animT = parseFloat(this.value);
+  draw();
+});
+$('zoomSlider').addEventListener('input', function () {
+  zoom = parseFloat(this.value);
+  draw();
+});
+
+/* =========================================================================
+ * 动画（矩阵线性插值，逐帧精确线性映射）
+ * ========================================================================= */
+function lerpMat(M, N, t) {
+  return {
+    a: M.a + (N.a - M.a) * t,
+    b: M.b + (N.b - M.b) * t,
+    c: M.c + (N.c - M.c) * t,
+    d: M.d + (N.d - M.d) * t
+  };
+}
+function playAnimation() {
+  cancelAnimationFrame(rafId);
+  const start = performance.now();
+  const dur = 1500;
+  animT = 0;
+  function step(now) {
+    const t = Math.min(1, (now - start) / dur);
+    animT = t;
+    $('tSlider').value = t;
+    draw();
+    if (t < 1) rafId = requestAnimationFrame(step);
+  }
+  rafId = requestAnimationFrame(step);
+}
+
+/* =========================================================================
+ * 画布
+ * ========================================================================= */
+function resizeCanvas() {
+  const rect = canvas.getBoundingClientRect();
+  dpr = window.devicePixelRatio || 1;
+  CW = Math.max(1, Math.round(rect.width));
+  CH = Math.max(1, Math.round(rect.height));
+  canvas.width = Math.round(CW * dpr);
+  canvas.height = Math.round(CH * dpr);
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  cx = CW / 2;
+  cy = CH / 2;
+  recomputeScale();
+  draw();
+}
+function recomputeScale() {
+  const minDim = Math.min(CW, CH);
+  let maxAbs = G0;
+  const pts = [applyMat(A, 0, 0), applyMat(A, 1, 0), applyMat(A, 0, 1), applyMat(A, 1, 1)];
+  pts.forEach(function (p) { maxAbs = Math.max(maxAbs, Math.abs(p[0]), Math.abs(p[1])); });
+  if (maxAbs < EPS) maxAbs = 1;
+  scaleBase = (minDim / 2) / (maxAbs * 1.25);
+  viewScale = scaleBase * zoom;
+}
+function toScreen(x, y) {
+  return [cx + x * viewScale, cy - y * viewScale];
+}
+
+function arrow(f, t, color, width) {
+  const x1 = f[0], y1 = f[1], x2 = t[0], y2 = t[1];
+  const dx = x2 - x1, dy = y2 - y1, len = Math.hypot(dx, dy);
+  ctx.strokeStyle = color;
+  ctx.fillStyle = color;
+  ctx.lineWidth = width;
+  if (len < 1.5) {
+    ctx.beginPath(); ctx.arc(x1, y1, 2, 0, Math.PI * 2); ctx.fill();
+    return;
+  }
+  ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
+  const ang = Math.atan2(dy, dx);
+  const hs = Math.min(11, 3 + width * 2.4);
+  ctx.beginPath();
+  ctx.moveTo(x2, y2);
+  ctx.lineTo(x2 - hs * Math.cos(ang - 0.42), y2 - hs * Math.sin(ang - 0.42));
+  ctx.lineTo(x2 - hs * Math.cos(ang + 0.42), y2 - hs * Math.sin(ang + 0.42));
+  ctx.closePath();
+  ctx.fill();
+}
+function labelAt(scr, text, color) {
+  ctx.fillStyle = color;
+  ctx.font = 'bold 12px ' + 'ui-monospace, Menlo, Consolas, monospace';
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'bottom';
+  ctx.fillText(text, scr[0] + 6, scr[1] - 3);
+}
+
+function drawGrid(M, color, lw) {
+  ctx.strokeStyle = color;
+  ctx.lineWidth = lw;
+  ctx.beginPath();
+  let i, p1, p2, s1, s2;
+  for (i = -GRID; i <= GRID; i++) {
+    if (i === 0) continue;
+    p1 = applyMat(M, i, -GRID); p2 = applyMat(M, i, GRID);
+    s1 = toScreen(p1[0], p1[1]); s2 = toScreen(p2[0], p2[1]);
+    ctx.moveTo(s1[0], s1[1]); ctx.lineTo(s2[0], s2[1]);
+  }
+  for (i = -GRID; i <= GRID; i++) {
+    if (i === 0) continue;
+    p1 = applyMat(M, -GRID, i); p2 = applyMat(M, GRID, i);
+    s1 = toScreen(p1[0], p1[1]); s2 = toScreen(p2[0], p2[1]);
+    ctx.moveTo(s1[0], s1[1]); ctx.lineTo(s2[0], s2[1]);
+  }
+  ctx.stroke();
+}
+function drawAxes(color) {
+  ctx.strokeStyle = color;
+  ctx.lineWidth = 1.4;
+  ctx.beginPath();
+  let s1 = toScreen(-GRID - 1, 0), s2 = toScreen(GRID + 1, 0);
+  ctx.moveTo(s1[0], s1[1]); ctx.lineTo(s2[0], s2[1]);
+  s1 = toScreen(0, -GRID - 1); s2 = toScreen(0, GRID + 1);
+  ctx.moveTo(s1[0], s1[1]); ctx.lineTo(s2[0], s2[1]);
+  ctx.stroke();
+}
+function drawTickLabels() {
+  ctx.fillStyle = 'rgba(51,65,85,0.55)';
+  ctx.font = '10px ui-monospace, Menlo, Consolas, monospace';
+  let i, s;
+  ctx.textBaseline = 'top';
+  for (i = -GRID; i <= GRID; i++) {
+    if (i === 0) continue;
+    s = toScreen(i, 0);
+    ctx.textAlign = 'center';
+    ctx.fillText(String(i), s[0], s[1] + 3);
+    s = toScreen(0, i);
+    ctx.textAlign = 'right';
+    ctx.fillText(String(i), s[0] - 4, s[1]);
+  }
+}
+function drawParallelogram(M) {
+  const O = toScreen(0, 0);
+  const P = toScreen(applyMat(M, 1, 0)[0], applyMat(M, 1, 0)[1]);
+  const Q = toScreen(applyMat(M, 1, 1)[0], applyMat(M, 1, 1)[1]);
+  const R = toScreen(applyMat(M, 0, 1)[0], applyMat(M, 0, 1)[1]);
+  ctx.beginPath();
+  ctx.moveTo(O[0], O[1]); ctx.lineTo(P[0], P[1]);
+  ctx.lineTo(Q[0], Q[1]); ctx.lineTo(R[0], R[1]);
+  ctx.closePath();
+  ctx.fillStyle = 'rgba(245,158,11,0.16)';
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(217,119,6,0.85)';
+  ctx.lineWidth = 1.6;
+  ctx.stroke();
+  // 中心标注面积（平行四边形中心 = M(0.5, 0.5)）
+  const C = toScreen(applyMat(M, 0.5, 0.5)[0], applyMat(M, 0.5, 0.5)[1]);
+  const area = Math.abs(det(M));
+  ctx.fillStyle = '#b45309';
+  ctx.font = '12px ui-monospace, Menlo, Consolas, monospace';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText('面积 = |det| = ' + fmt(area), C[0], C[1]);
+}
+function drawBasis(M) {
+  // 原始基向量（浅灰）
+  arrow(toScreen(0, 0), toScreen(1, 0), 'rgba(100,116,139,0.55)', 2);
+  arrow(toScreen(0, 0), toScreen(0, 1), 'rgba(100,116,139,0.55)', 2);
+  // 变换后基向量 = 两列
+  const e1 = applyMat(M, 1, 0), e2 = applyMat(M, 0, 1);
+  arrow(toScreen(0, 0), toScreen(e1[0], e1[1]), '#dc2626', 2.6);
+  arrow(toScreen(0, 0), toScreen(e2[0], e2[1]), '#16a34a', 2.6);
+  labelAt(toScreen(e1[0], e1[1]), 'T(e₁)', '#dc2626');
+  labelAt(toScreen(e2[0], e2[1]), 'T(e₂)', '#16a34a');
+}
+function dashedLineThroughOrigin(vx, vy, color) {
+  ctx.save();
+  ctx.strokeStyle = color;
+  ctx.lineWidth = 1.2;
+  ctx.setLineDash([5, 5]);
+  ctx.globalAlpha = 0.7;
+  const R = (Math.max(CW, CH) / viewScale) + 2;
+  const s1 = toScreen(-R * vx, -R * vy);
+  const s2 = toScreen(R * vx, R * vy);
+  ctx.beginPath();
+  ctx.moveTo(s1[0], s1[1]); ctx.lineTo(s2[0], s2[1]);
+  ctx.stroke();
+  ctx.restore();
+}
+function drawEigenvectors() {
+  const e = results.eigen;
+  if (e.kind === 'complex') return; // 复特征值，无实不变方向
+  const colors = ['#7c3aed', '#db2777'];
+  e.pairs.forEach(function (p, i) {
+    const v = p.v;
+    if (!v) return;
+    const color = colors[i % colors.length];
+    dashedLineThroughOrigin(v[0], v[1], color);       // 不变方向（整条直线）
+    const lv = [p.lambda * v[0], p.lambda * v[1]];
+    arrow(toScreen(0, 0), toScreen(lv[0], lv[1]), color, 2.4);  // A·v = λ·v
+    const su = toScreen(v[0], v[1]);
+    ctx.fillStyle = color;
+    ctx.beginPath(); ctx.arc(su[0], su[1], 2.6, 0, Math.PI * 2); ctx.fill(); // 单位向量 v
+    const sl = toScreen(lv[0], lv[1]);
+    ctx.fillStyle = color;
+    ctx.font = '12px ui-monospace, Menlo, Consolas, monospace';
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'bottom';
+    ctx.fillText('λ=' + fmt(p.lambda), sl[0] + 6, sl[1] - 2);
+  });
+}
+
+function draw() {
+  ctx.clearRect(0, 0, CW, CH);
+  ctx.fillStyle = '#fbfcfe';
+  ctx.fillRect(0, 0, CW, CH);
+  viewScale = scaleBase * zoom;
+
+  const M = lerpMat(IDENTITY, A, animT);
+
+  if (showGrid) drawGrid(IDENTITY, 'rgba(30,41,59,0.05)', 1);
+  drawAxes('rgba(30,41,59,0.35)');
+  drawTickLabels();
+  drawGrid(M, 'rgba(59,130,246,0.30)', 1.2);
+  drawParallelogram(M);
+  drawBasis(M);
+
+  if (showEigen && animT > 0.999) drawEigenvectors();
+
+  // 动画过程中实时显示当前 M(t) 的行列式（= 当前平行四边形面积）
+  if (animT > 0.001 && animT < 0.999) {
+    ctx.fillStyle = '#334155';
+    ctx.font = '13px ui-monospace, Menlo, Consolas, monospace';
+    ctx.textAlign = 'right';
+    ctx.textBaseline = 'top';
+    ctx.fillText('当前 M(t) 的 det = ' + fmt(det(M)), CW - 12, 12);
+  }
+}
+
+/* =========================================================================
+ * 结果面板
+ * ========================================================================= */
+function sectionTitle(t) {
+  return '<h3>' + t + '</h3>';
+}
+function renderResults() {
+  const r = results;
+  const detVal = r.det;
+  const absDet = Math.abs(detVal);
+  let html = '';
+
+  // ---- 行列式 ----
+  html += sectionTitle('行列式（= 变换后平行四边形有向面积）');
+  html += '<p>det(A) = a·d − b·c = ' + fmt(A.a) + '·' + fmt(A.d) + ' − ' + fmt(A.b) + '·' + fmt(A.c) +
+          ' = <b>' + fmt(detVal) + '</b></p>';
+  html += '<p>|det(A)| = <b>' + fmt(absDet) + '</b> ⇒ 单位正方形（面积 1）变换后面积为 <b>' + fmt(absDet) + '</b>。</p>';
+  if (detVal > EPS) html += '<p class="muted">det &gt; 0：保持方向（不翻转）。</p>';
+  else if (detVal < -EPS) html += '<p class="muted">det &lt; 0：方向翻转（含反射/镜像）。</p>';
+  else html += '<p class="muted">det = 0：面积为零，发生降维。</p>';
+
+  // ---- 可逆性 ----
+  html += sectionTitle('可逆性');
+  const inv = r.inv;
+  if (inv) {
+    html += '<p>det(A) ≠ 0 ⇒ <span class="ok">可逆</span>（满秩，rank = 2，双射）。</p>';
+    html += '<p>逆矩阵 A⁻¹ = (1/det)·[ d −b ; −c a ] =</p>';
+    html += '<p>' + matrixHTML(inv) + '</p>';
+    const Icheck = matMul(A, inv);
+    html += '<p class="muted">验算 A·A⁻¹ = ' + matrixHTML(Icheck, 3) + ' ≈ I。</p>';
+  } else {
+    const rk = r.rank;
+    html += '<p>det(A) = 0 ⇒ <span class="bad">不可逆</span>（降维），逆矩阵不存在。</p>';
+    html += '<p>rank(A) = ' + rk + '，像的维数 = ' + rk + '。</p>';
+    if (rk === 0) html += '<p class="muted">零矩阵：所有点都映射到原点（降为 0 维，一个点）。</p>';
+    else html += '<p class="muted">所有点都落在一条直线上（降为 1 维），平面被压缩。</p>';
+    html += '<p class="muted">此时必有特征值 λ=0，其单位特征向量即被压成原点的方向（核空间）。</p>';
+  }
+
+  // ---- 特征值 / 特征向量 ----
+  html += sectionTitle('特征值与特征向量（单位化，满足 A·v = λ·v）');
+  html += '<p>特征方程 det(A−λI)=0 ⇒ λ² − (a+d)λ + (ad−bc) = 0</p>';
+  html += '<p class="muted">判别式 Δ = (a−d)² + 4bc = ' +
+          fmt((A.a - A.d) * (A.a - A.d) + 4 * A.b * A.c) + '</p>';
+
+  const e = r.eigen;
+  if (e.kind === 'complex') {
+    html += '<p>Δ &lt; 0，特征值为共轭复数（<span class="bad">无实特征向量</span>，变换表现为旋转 + 缩放）：</p>';
+    html += '<p>λ₁ = ' + fmtComplex(e.pairs[0].lambda) + '，λ₂ = ' + fmtComplex(e.pairs[1].lambda) + '</p>';
+  } else if (e.kind === 'scalar') {
+    html += '<p>λ₁ = λ₂ = ' + fmt(e.lambda) + '（二重根）。A = λ·I，<span class="ok">任意非零向量都是特征向量</span>。</p>';
+    html += '<p>例如取单位向量 v₁ = (1, 0)，v₂ = (0, 1)。</p>';
+  } else {
+    e.pairs.forEach(function (p, i) {
+      const chk = verifyAv(A, p.lambda, p.v);
+      html += '<div class="eigen-item">';
+      html += '<p>λ<sub>' + (i + 1) + '</sub> = <b>' + fmt(p.lambda) + '</b>，单位特征向量 v<sub>' + (i + 1) +
+              '</sub> = (' + fmt(p.v[0]) + ', ' + fmt(p.v[1]) + ')，|v| = 1</p>';
+      html += '<p class="muted">验算：A·v = (' + fmt(chk.Av[0]) + ', ' + fmt(chk.Av[1]) + ') = λ·v = (' +
+              fmt(chk.lv[0]) + ', ' + fmt(chk.lv[1]) + ') ✓</p>';
+      html += '</div>';
+    });
+    if (e.kind === 'defective') {
+      html += '<p class="bad">λ 为二重根，但只有一个独立特征向量（几何重数 1 &lt; 代数重数 2），矩阵不可对角化。</p>';
+    }
+  }
+
+  $('results').innerHTML = html;
+}
+
+/* =========================================================================
+ * 初始化
+ * ========================================================================= */
+window.addEventListener('resize', resizeCanvas);
+if (window.ResizeObserver) {
+  new ResizeObserver(resizeCanvas).observe(canvas);
+}
+renderResults();
+resizeCanvas();
+</script>
+</body>
+</html>
